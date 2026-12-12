@@ -727,19 +727,23 @@ function normPreview(j,sp){
  const pk=(j.pickcenter||[]).find(p=>p.details)||null;
  const l5={};for(const t of j.lastFiveGames||[])l5[String(t.team?.id)]=(t.events||[]).map(e=>({id:String(e.id),date:e.gameDate,av:e.atVs,sc:e.score,res:e.gameResult,op:e.opponent?.displayName||'',ol:e.opponentLogo||''}));
  const ld={};for(const t of j.leaders||[])ld[String(t.team?.id)]=(t.leaders||[]).map(c=>{const a=c.leaders?.[0];return a&&a.athlete?{cat:c.name||'',lab:c.displayName||c.name||'',p:a.athlete.displayName,pos:a.athlete.position?.abbreviation||'',img:a.athlete.headshot?.href||'',v:a.displayValue}:null}).filter(Boolean);
- const st={};for(const g of j.standings?.groups||[]){const en=g.standings?.entries||[];en.forEach((e,i)=>{st[String(e.id)]={g:String(g.header||'').replace(/^\d{4}-\d\d\s*/,'').replace(/\s*Standings$/,''),pos:i+1,n:en.length,conf:(e.stats||[]).find(s=>s.type==='vsconf')?.summary||''}})}
+ const st={};for(const g of j.standings?.groups||[]){const en=g.standings?.entries||[];en.forEach((e,i)=>{st[String(e.id)]={g:String(g.header||'').replace(/^\d{4}(-\d\d)?\s*/,'').replace(/\s*Standings$/,''),pos:i+1,n:en.length,conf:(e.stats||[]).find(s=>s.type==='vsconf')?.summary||''}})}
  const a=j.article;const isPv=a&&/preview/i.test(a.type||'');
  return {id:String(j.header?.id||''),conf:!!comp.conferenceCompetition,tm,proj,line:pk?{d:pk.details,ou:pk.overUnder}:null,l5,ld,st,art:isPv?{h:a.headline,d:strip(a.description),u:a.links?.web?.href||''}:null,t:Date.now()};
 }
 async function loadRecap(sp,id){
  try{return await load('Game recaps','rc:'+id,API+sp.p+'/summary?event='+id,j=>{const a=j.article;const ok=a&&/recap/i.test(a.type||'');
   return {h:ok?a.headline:'',d:ok?strip(a.description).replace(/^[—–-]+\s*/,''):'',u:ok?(a.links?.web?.href||''):'',
-   top:(j.leaders||[]).map(t=>({id:String(t.team?.id),c:(t.leaders||[]).slice(0,3).map(c=>({n:c.displayName||c.name,p:c.leaders?.[0]?.athlete?.shortName||c.leaders?.[0]?.athlete?.displayName,v:c.leaders?.[0]?.displayValue})).filter(x=>x.p)}))}},{ttl:6*3600e3})}catch(e){return null}
+   top:(j.leaders||[]).map(t=>({id:String(t.team?.id),c:(t.leaders||[]).slice(0,3).map(c=>({n:c.displayName||c.name,p:c.leaders?.[0]?.athlete?.shortName||c.leaders?.[0]?.athlete?.displayName,v:c.leaders?.[0]?.displayValue})).filter(x=>x.p)}))}},{ttl:ls.get('c:rc:'+id)?.d?.h?6*3600e3:20*60e3})}catch(e){return null}
 }
 async function fillPreview(sp,e){
  const key=e.id;
  try{
   const [pv]=await Promise.all([load('Game preview','pv:'+e.id,API+sp.p+'/summary?event='+e.id,j=>normPreview(j,sp),{ttl:30*60e3}),loadPI(sp).catch(()=>null)]);
+  const ownL=evs=>evs.filter(x=>x.state==='post'&&x.az.score!=null&&parseD(x.date)<parseD(e.date)).slice(-5).map(x=>{const a=+x.az.score,b=+x.op.score;return {id:x.id,date:x.date,av:x.ha==='at'?'@':'vs',sc:Math.max(a,b)+'-'+Math.min(a,b),res:resultTxt(x).w?'W':'L',op:x.op.name,ol:x.op.logo}});
+  if(S.sched[sp.k]){const l=ownL(S.sched[sp.k].ev);if(l.length)pv.l5[sp.id]=l}
+  const opT=pv.tm.find(t=>t.id!==sp.id);
+  if(opT&&opT.id&&opT.id!=='undefined'){try{const os=await load('Opponent schedule','os:'+sp.k+':'+opT.id,API+sp.p+'/teams/'+opT.id+'/schedule',j=>normSched([j],{...sp,id:opT.id}),{ttl:30*60e3});const l=ownL(os.ev);if(l.length)pv.l5[opT.id]=l}catch(x){}}
   const ids=[];for(const t of pv.tm)for(const g of (pv.l5[t.id]||[]).slice(-2))ids.push(g.id);
   const rc=await Promise.all([...new Set(ids)].map(id=>loadRecap(sp,id).then(r=>[id,r])));
   S.pv[key]={pv,rc:Object.fromEntries(rc)};
@@ -799,7 +803,7 @@ function pvBody(sp,e){
   else if(po?.bpirank&&po.bpirank>120)means.push(`${nm(az)} is expected to win. ESPN ranks ${nm(op)} No. ${po.bpirank} of ${S.pi[sp.k].n}, so a loss would hurt the résumé more than a win helps it.`);
   else if(po?.bpirank&&po.bpirank<=50)means.push(`ESPN ranks ${nm(op)} No. ${po.bpirank}, so a win counts as a quality win for the résumé.`);
  }
- if(e.note)means.push(e.note+'.');
+ if(e.note)means.push(`It's part of the ${String(e.note).replace(/^the\s+/i,'').replace(/\s+-\s+/,' in ')}.`);
  const azP=pv.proj[az.id];
  const odds=[];if(azP!=null)odds.push(`ESPN's matchup predictor gives ${nm(az)} a ${pct(azP)} chance to win.`);if(pv.line?.d)odds.push(`Betting line: ${pv.line.d}${pv.line.ou?`, over/under ${pv.line.ou}`:''}.`);
  const outlook=[az,op].map(t=>{const p=pi[t.id];const a=tierTxt(sp,t,p,t!==az),b=projTxt(sp,t,p);return a||b?`<p>${esc([a,b].filter(Boolean).join(' ')).replace(esc(nm(t)),'<b>'+esc(nm(t))+'</b>')}</p>`:''}).join('');
@@ -833,7 +837,7 @@ function buzzHTML(sp,e){
  const a=(u,t,s,cls='')=>`<a class="bz ${cls}" href="${esc(u)}" target="_blank" rel="noopener"><b>${t}</b><span class="small mute">${s}</span></a>`;
  return `<div class="buzz"><h3>What people are saying on X</h3>
   <div class="bzs">
-   ${a(xs(game,'live'),live?'Live fan reactions':'Fan chatter about this game','Newest posts mentioning Arizona and '+esc(loc),'red')}
+   ${a(xs(game,'live'),live?'Live fan reactions':e.state==='post'?'Fan reactions to the game':'Fan chatter about this game','Newest posts mentioning Arizona and '+esc(loc),'red')}
    ${a(xs(insQ,'live'),'Insiders and official accounts',esc(ins.map(h=>'@'+h).join(', ')))}
    ${a(xs(game,'top'),'Most popular posts','The posts getting the most likes and reposts')}
    ${a(xs('#BearDown','live'),'#BearDown','Everything tagged #BearDown, newest first')}
