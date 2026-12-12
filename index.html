@@ -965,9 +965,9 @@ function templates(e){
   out.push({n:'Prediction',t:`My prediction: Arizona ${e.home?'defends '+home:'takes care of business'} against ${op.loc||op.name}. Final score Arizona __, ${op.loc||op.name} __. ${tags}`});
   if(e.venue)out.push({n:'Heading to the game',t:`Headed to ${e.venue} for Arizona vs ${op.loc||op.name}. Who else is going? ${tags}`});
  }else if(isLive(e)||sum?.state==='in'){
-  const dt=sum?.detail||e.detail;
-  out.push({n:'Score update',t:`${dt}: Arizona ${az.score??0}, ${op.loc||op.name} ${op.score??0}. ${+az.score>=+op.score?'Keep it rolling!':'Time to lock in, Cats!'} ${tags}`});
-  out.push({n:'Big play',t:`What a play! Arizona ${az.score??0}, ${op.abbr||op.loc} ${op.score??0} (${dt}). ${tags}`});
+  const dt0=sum?.detail||e.detail;const mm=String(dt0).match(/^(\d+:\d\d)\s*-\s*(\d)(st|nd|rd|th)$/);const dt=mm?`${mm[1]} left in the ${mm[2]+mm[3]} ${sp.k==='mbb'?'half':'quarter'}`:String(dt0).replace(/^Half$/i,'Halftime');
+  out.push({n:'Score update',t:`Arizona ${az.score??0}, ${op.loc||op.name} ${op.score??0}${mm?' with '+dt:', '+dt}. ${+az.score>=+op.score?'Keep it rolling!':'Time to lock in, Cats!'} ${tags}`});
+  out.push({n:'Big play',t:`What a play! Arizona ${az.score??0}, ${op.loc||op.name} ${op.score??0} (${dt}). ${tags}`});
  }else{
   const w=+az.score>+op.score;
   out.push({n:w?'Victory post':'Result',t:w?`FINAL: Arizona ${az.score}, ${op.loc||op.name} ${op.score}. Wildcats win! ${S.sched[e.sp]?.rec?'Now '+S.sched[e.sp].rec+'. ':''}${tags}`:`Final: ${op.loc||op.name} ${op.score}, Arizona ${az.score}. On to the next one. ${tags}`});
