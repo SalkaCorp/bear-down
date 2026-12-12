@@ -734,7 +734,7 @@ function normPreview(j,sp){
 async function loadRecap(sp,id){
  try{return await load('Game recaps','rc:'+id,API+sp.p+'/summary?event='+id,j=>{const a=j.article;const ok=a&&/recap/i.test(a.type||'');
   return {h:ok?a.headline:'',d:ok?strip(a.description).replace(/^[—–-]+\s*/,''):'',u:ok?(a.links?.web?.href||''):'',
-   top:(j.leaders||[]).map(t=>({id:String(t.team?.id),c:(t.leaders||[]).slice(0,3).map(c=>({n:c.displayName||c.name,p:c.leaders?.[0]?.athlete?.shortName||c.leaders?.[0]?.athlete?.displayName,v:c.leaders?.[0]?.displayValue})).filter(x=>x.p)}))}},{ttl:6*3600e3})}catch(e){return null}
+   top:(j.leaders||[]).map(t=>({id:String(t.team?.id),c:(t.leaders||[]).slice(0,3).map(c=>({n:c.displayName||c.name,p:c.leaders?.[0]?.athlete?.shortName||c.leaders?.[0]?.athlete?.displayName,v:c.leaders?.[0]?.displayValue})).filter(x=>x.p)}))}},{ttl:ls.get('c:rc:'+id)?.d?.h?6*3600e3:20*60e3})}catch(e){return null}
 }
 async function fillPreview(sp,e){
  const key=e.id;
