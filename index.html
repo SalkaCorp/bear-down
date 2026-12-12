@@ -192,6 +192,13 @@ section.blk+section.blk{padding-top:4px}
 .wp .bar u{display:block;background:#8aa0c2;flex:1}
 .wp .lbl{display:flex;justify-content:space-between;font-size:13px;color:#cfdbef;margin-top:4px}
 .gcbody{padding:16px;display:grid;gap:22px}
+.buzz{display:grid;gap:10px}
+.bzs{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.bz{display:grid;gap:3px;text-decoration:none;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--panel);color:var(--ink)}
+.bz.red{background:var(--red);border-color:var(--red);color:#fff}.bz.red .mute{color:#ffe1e6}
+.bzed summary{cursor:pointer;color:var(--mute);font-weight:600}
+.bzed input{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);color:var(--ink);font-size:16px}
+.linkbtn{background:none;border:0;padding:8px 0;color:var(--mute);text-decoration:underline;cursor:pointer}
 .pvwrap{display:grid;gap:14px}
 .pvh{display:flex;align-items:baseline;gap:10px;justify-content:space-between}
 .pv{display:grid;gap:22px}
@@ -812,6 +819,35 @@ const cname=g=>/^Big /.test(g)?g.replace(/ Conference$/,''):g;
 const TOPL={points:'Top scorer',rebounds:'Top rebounder',assists:'Most assists',passingyards:'Top passer',rushingyards:'Top rusher',receivingyards:'Top receiver'};
 const topLab=n=>TOPL[String(n||'').replace(/\s+/g,'').toLowerCase()]||'Leader';
 const shortCat=(c,l)=>({pointsPerGame:'pts',reboundsPerGame:'reb',assistsPerGame:'ast',passingYards:'pass yds',rushingYards:'rush yds',receivingYards:'rec yds'})[c]||String(l||c).toLowerCase();
+const INS={mbb:['ArizonaMBB','AZATHLETICS','brucepascoe'],fb:['ArizonaFBall','AZATHLETICS'],wbb:['ArizonaWBB','AZATHLETICS'],bsb:['ArizonaBaseball','AZATHLETICS'],sb:['ArizonaSoftball','AZATHLETICS']};
+const insiders=k=>ls.get('ins:'+k,null)||INS[k]||['AZATHLETICS'];
+const xs=(q,mode)=>'https://x.com/search?q='+encodeURIComponent(q)+'&src=typed_query'+(mode?'&f='+mode:'');
+function buzzHTML(sp,e){
+ const loc=e.op.loc||e.op.short||e.op.name||'';const mascot=(e.op.name||'').replace(loc,'').trim();
+ const opQ=[`"${loc}"`,mascot&&`"${mascot}"`].filter(Boolean).join(' OR ');
+ const azQ='(Arizona OR Wildcats OR #BearDown)';
+ const d=parseD(e.date);const day=new Date(d.getTime()-36*3600e3).toISOString().slice(0,10);
+ const game=`${azQ} (${opQ}) since:${day}`;
+ const ins=insiders(sp.k);const insQ=ins.map(h=>'from:'+h).join(' OR ');
+ const live=isLive(e);
+ const a=(u,t,s,cls='')=>`<a class="bz ${cls}" href="${esc(u)}" target="_blank" rel="noopener"><b>${t}</b><span class="small mute">${s}</span></a>`;
+ return `<div class="buzz"><h3>What people are saying on X</h3>
+  <div class="bzs">
+   ${a(xs(game,'live'),live?'Live fan reactions':'Fan chatter about this game','Newest posts mentioning Arizona and '+esc(loc),'red')}
+   ${a(xs(insQ,'live'),'Insiders and official accounts',esc(ins.map(h=>'@'+h).join(', ')))}
+   ${a(xs(game,'top'),'Most popular posts','The posts getting the most likes and reposts')}
+   ${a(xs('#BearDown','live'),'#BearDown','Everything tagged #BearDown, newest first')}
+  </div>
+  <details class="bzed"><summary class="small">Change the insiders list</summary><p class="small mute" style="margin:6px 0">Type X usernames separated by spaces, for example a coach, a beat writer or a favorite fan account. Saved on this phone only.</p><div style="display:flex;gap:8px"><input id="ins-in" value="${esc(ins.join(' '))}" aria-label="Insider X usernames" style="flex:1;min-width:0"><button class="btn" data-insave="${esc(sp.k)}">Save</button></div><button class="small linkbtn" data-insreset="${esc(sp.k)}">Reset to the default list</button></details>
+  <p class="small mute" style="margin:0">Opens X. Posts show in the X app or x.com; X doesn't let free web apps show them inside the page.</p></div>`;
+}
+document.addEventListener('click',ev=>{
+ const s=ev.target.closest('[data-insave]'),r=ev.target.closest('[data-insreset]');if(!s&&!r)return;
+ const k=(s||r).dataset.insave||(s||r).dataset.insreset;
+ if(s){const v=($('#ins-in')?.value||'').split(/[\s,]+/).map(h=>h.replace(/^@/,'').replace(/[^\w]/g,'')).filter(h=>h&&h.length<=15).slice(0,12);if(!v.length){toast('Add at least one username');return}ls.set('ins:'+k,v);toast('Insiders list saved')}
+ else{localStorage.removeItem('bd:ins:'+k);toast('Back to the default list')}
+ route();
+});
 function pvHTML(sp,e){return `<div class="pvwrap"><div class="pvh"><h2>Catch me up</h2><span class="small mute">Game preview</span></div><div id="pv" class="pv" data-id="${esc(e.id)}">${pvBody(sp,e)}</div></div>`}
 function centerHTML(sp,e,sum){
  const d=parseD(e.date);
@@ -821,7 +857,7 @@ function centerHTML(sp,e,sum){
    ${e.state==='pre'&&!e.ppd?cdHTML(e):`<div class="status">${esc(e.detail)}</div>`}
    <div class="meta"><span>${esc(rDay(d))}${e.tbd?'':' · '+esc(fTime(d))}</span>${e.tv?`<span class="tvb">${esc(e.tv)}</span>`:''}${e.venue?`<span>${esc(e.venue)}${e.city?', '+esc(e.city):''}</span>`:''}</div>
    <div class="acts" style="display:flex;justify-content:center;gap:10px;margin-top:14px;flex-wrap:wrap"><button class="btn ghost" data-ics="${esc(e.id)}">Add to calendar</button>${alertBtn()}<a class="btn ghost" href="#post" data-game="${esc(e.id)}" data-sport="${esc(sp.k)}">Post about it</a></div>
-  </div><div class="gcbody">${e.state==='pre'&&!e.ppd?pvHTML(sp,e):''}<p class="mute small" style="margin:0">Live score, box score, play-by-play and win probability appear here once the game starts. This page refreshes on its own.</p></div></div>`;
+  </div><div class="gcbody">${e.state==='pre'&&!e.ppd?buzzHTML(sp,e)+pvHTML(sp,e):''}<p class="mute small" style="margin:0">Live score, box score, play-by-play and win probability appear here once the game starts. This page refreshes on its own.</p></div></div>`;
  }
  const live=sum.state==='in';
  const away=sum.teams.find(t=>t.ha==='away')||sum.teams[0],home=sum.teams.find(t=>t.ha==='home')||sum.teams[1];
@@ -841,6 +877,7 @@ function centerHTML(sp,e,sum){
    <div style="display:flex;justify-content:center;gap:10px;margin-top:12px;flex-wrap:wrap">${sum.recap?.u?`<a class="btn ghost" href="${safeUrl(sum.recap.u)}" target="_blank" rel="noopener">Read the recap</a>`:''}${live?alertBtn():''}<a class="btn ghost" href="#post" data-game="${esc(e.id)}" data-sport="${esc(sp.k)}">Post ${live?'a score update':'the result'}</a></div>
   </div>
   <div class="gcbody">
+   ${buzzHTML(sp,e)}
    ${sum.leaders.length?`<div><h3 style="margin-bottom:10px">Game leaders</h3><div class="leaders">${sum.leaders.map(t=>`<div class="ld"><h4>${logo((sum.teams.find(x=>x.id===t.id)||{}).logo,'')}${esc(t.tm)}</h4>${t.cats.map(c=>`<div class="p"><span><span class="mute">${esc(c.n)}</span> · ${esc(c.p)}</span><b>${esc(c.v)}</b></div>`).join('')}</div>`).join('')}</div></div>`:''}
    ${sum.plays.length?`<div><h3 style="margin-bottom:6px">${live?'Latest plays':'Last scoring plays'}</h3><ul class="plays">${sum.plays.map(p=>`<li class="${p.sc?'score':''}"><span class="c">${esc(p.c)}</span><span class="t">${esc(p.t)}</span><span class="sc">${p.a!=null?esc(p.a+'–'+p.h):''}</span></li>`).join('')}</ul></div>`:''}
    ${sum.box.length?`<div><h3 style="margin-bottom:10px">Box score</h3>${[...sum.box].sort((a,b)=>(b.id===sp.id)-(a.id===sp.id)).map(t=>`<details class="boxgrp" ${t.id===sp.id?'open':''}><summary>${logo((sum.teams.find(x=>x.id===t.id)||{}).logo,'')}<h4>${esc(t.tm)}</h4></summary>${t.groups.filter(g=>g.rows.length).map(g=>`${t.groups.length>1?`<div class="small mute" style="margin:8px 0 2px;text-transform:capitalize">${esc(g.n.replace(/([a-z])([A-Z])/g,'$1 $2'))}</div>`:''}<div class="scroll"><table class="data"><thead><tr><th>Player</th>${g.lb.map(l=>`<th>${esc(l)}</th>`).join('')}</tr></thead><tbody>${g.rows.map(r=>`<tr><td>${esc(r.n)}</td>${r.s.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}${g.tot.length?`<tr><td><b>Team</b></td>${g.tot.map(v=>`<td><b>${esc(v)}</b></td>`).join('')}</tr>`:''}</tbody></table></div>`).join('')}</details>`).join('')}</div>`:''}
