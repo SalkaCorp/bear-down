@@ -192,6 +192,37 @@ section.blk+section.blk{padding-top:4px}
 .wp .bar u{display:block;background:#8aa0c2;flex:1}
 .wp .lbl{display:flex;justify-content:space-between;font-size:13px;color:#cfdbef;margin-top:4px}
 .gcbody{padding:16px;display:grid;gap:22px}
+.pvwrap{display:grid;gap:14px}
+.pvh{display:flex;align-items:baseline;gap:10px;justify-content:space-between}
+.pv{display:grid;gap:22px}
+.pv h3{margin-bottom:10px}
+.pv p{margin:0 0 8px;line-height:1.5}
+.pvts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.pvt{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:start;background:var(--panel);border-radius:12px;padding:12px}
+.pvt img{width:44px;height:44px;object-fit:contain}
+.pvt .n{font-weight:700;font-size:17px}
+.form{display:flex;gap:4px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.form i{font-style:normal;font-size:11px;font-weight:800;width:20px;height:20px;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;color:#fff;background:#8a94a6}
+.form i.w{background:#1f8a4c}
+.form i.l{background:var(--red)}
+.pvhot{margin-top:6px;font-size:13px}
+.form span{margin-left:4px}
+.pvbar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--chip)}
+.pvbar i{display:block;background:var(--red)}
+.pvbar u{display:block;background:#8aa0c2;flex:1}
+.pvlbl{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin:4px 0 10px;font-weight:600}
+.pvl{margin:0;padding-left:20px;display:grid;gap:6px;line-height:1.5}
+.pvrs{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.pvr h4,.ld h4{display:flex;align-items:center;gap:8px}
+.pvr h4{margin:0 0 6px;font-size:14px;color:var(--mute)}
+.pvr h4 img,.ld h4 img{width:22px;height:22px;object-fit:contain}
+.pvg{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;display:grid;gap:6px}
+.pvg .hd{display:flex;gap:8px;flex-wrap:wrap;align-items:baseline;font-weight:600}
+.pvg p{margin:0;font-size:14px;color:var(--mute)}
+.res{font-variant-numeric:tabular-nums}.res.w{color:light-dark(#1f8a4c,#5fd394)}.res.l{color:var(--red)}
+.pvs{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;align-items:center;padding:5px 0}
+.pvs img{width:44px;height:44px;border-radius:50%;object-fit:cover;background:var(--chip)}
+.pvart{display:grid;gap:4px;text-decoration:none;border:1px solid var(--line);border-radius:12px;padding:12px}
 .leaders{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
 .ld{background:var(--panel);border-radius:12px;padding:12px}
 .ld h4{margin:0 0 8px;font-size:14px;color:var(--mute)}
@@ -449,7 +480,7 @@ function normSched(js,sp){
 }
 
 
-const S={sched:{},rank:{},stand:{},roster:{},news:{},vids:{},sum:{},sel:ls.get('sport','mbb'),gsub:'center',nsub:'headlines',rsub:'polls',gameId:null,poll:null};
+const S={sched:{},rank:{},stand:{},roster:{},news:{},vids:{},sum:{},pv:{},pi:{},sel:ls.get('sport','mbb'),gsub:'center',nsub:'headlines',rsub:'polls',gameId:null,poll:null};
 
 
 async function loadSched(sp){
@@ -668,8 +699,120 @@ async function renderCenter(sp,body){
  let sum=S.sum[e.id];
  if(e.state!=='pre'&&!sum){body.innerHTML=picker+'<div class="skel" style="min-height:280px"></div>';try{sum=await loadSummary(sp,e.id)}catch(er){}if(S.view!=='games'||S.gsub!=='center'||S.sel!==sp.k)return}
  body.innerHTML=picker+centerHTML(sp,e,sum);
+ if(e.state==='pre'&&!e.ppd)fillPreview(sp,e);
  if(isLive(e)||sum?.state==='in')startPoll(sp,e.id);
 }
+const PIURL={mbb:'basketball/mens-college-basketball',fb:'football/college-football'};
+const PIKEEP=['bpi','bpirank','sorrank','projtotalwins','projtotallosses','projconfwins','projconflosses','chancewinconfortie','top50bpiwins','top50bpilosses','projectedtournamentseed','tournamentregion','chancesweet16','chancefinal4','chancencaachampion','fpi','fpirank','projectedw','projectedl','probmakeplayoffs','probwinconf','accomplishmentrank'];
+async function loadPI(sp){
+ if(!PIURL[sp.k])return null;
+ const d=await load('ESPN power index','pi:'+sp.k,'https://site.web.api.espn.com/apis/fitt/v3/sports/'+PIURL[sp.k]+'/powerindex?limit=400',j=>{
+  const names={};for(const c of j.categories||[])names[c.name]=c.names||[];
+  const t={};for(const x of j.teams||[]){const o={};for(const c of x.categories||[])(names[c.name]||[]).forEach((n,k)=>{const v=c.values?.[k];if(PIKEEP.includes(n)&&v!==''&&v!=null&&!isNaN(+v))o[n]=+v;if(n==='tournamentregion'&&v)o[n]=v});t[String(x.team?.id)]=o}
+  return {n:(j.teams||[]).length,t};
+ },{ttl:6*3600e3});
+ S.pi[sp.k]=d;return d;
+}
+function normPreview(j,sp){
+ const comp=j.header?.competitions?.[0]||{};
+ const tm=(comp.competitors||[]).map(c=>{const recs={};for(const r of c.record||[])recs[r.type]=r.summary;return {...team(c),ha:c.homeAway,recs}});
+ const pr=j.predictor||{};const proj={};for(const x of [pr.homeTeam,pr.awayTeam])if(x&&x.id&&x.gameProjection!=null)proj[String(x.id)]=+x.gameProjection;
+ const pk=(j.pickcenter||[]).find(p=>p.details)||null;
+ const l5={};for(const t of j.lastFiveGames||[])l5[String(t.team?.id)]=(t.events||[]).map(e=>({id:String(e.id),date:e.gameDate,av:e.atVs,sc:e.score,res:e.gameResult,op:e.opponent?.displayName||'',ol:e.opponentLogo||''}));
+ const ld={};for(const t of j.leaders||[])ld[String(t.team?.id)]=(t.leaders||[]).map(c=>{const a=c.leaders?.[0];return a&&a.athlete?{cat:c.name||'',lab:c.displayName||c.name||'',p:a.athlete.displayName,pos:a.athlete.position?.abbreviation||'',img:a.athlete.headshot?.href||'',v:a.displayValue}:null}).filter(Boolean);
+ const st={};for(const g of j.standings?.groups||[]){const en=g.standings?.entries||[];en.forEach((e,i)=>{st[String(e.id)]={g:String(g.header||'').replace(/^\d{4}-\d\d\s*/,'').replace(/\s*Standings$/,''),pos:i+1,n:en.length,conf:(e.stats||[]).find(s=>s.type==='vsconf')?.summary||''}})}
+ const a=j.article;const isPv=a&&/preview/i.test(a.type||'');
+ return {id:String(j.header?.id||''),conf:!!comp.conferenceCompetition,tm,proj,line:pk?{d:pk.details,ou:pk.overUnder}:null,l5,ld,st,art:isPv?{h:a.headline,d:strip(a.description),u:a.links?.web?.href||''}:null,t:Date.now()};
+}
+async function loadRecap(sp,id){
+ try{return await load('Game recaps','rc:'+id,API+sp.p+'/summary?event='+id,j=>{const a=j.article;const ok=a&&/recap/i.test(a.type||'');
+  return {h:ok?a.headline:'',d:ok?strip(a.description).replace(/^[—–-]+\s*/,''):'',u:ok?(a.links?.web?.href||''):'',
+   top:(j.leaders||[]).map(t=>({id:String(t.team?.id),c:(t.leaders||[]).slice(0,3).map(c=>({n:c.displayName||c.name,p:c.leaders?.[0]?.athlete?.shortName||c.leaders?.[0]?.athlete?.displayName,v:c.leaders?.[0]?.displayValue})).filter(x=>x.p)}))}},{ttl:6*3600e3})}catch(e){return null}
+}
+async function fillPreview(sp,e){
+ const key=e.id;
+ try{
+  const [pv]=await Promise.all([load('Game preview','pv:'+e.id,API+sp.p+'/summary?event='+e.id,j=>normPreview(j,sp),{ttl:30*60e3}),loadPI(sp).catch(()=>null)]);
+  const ids=[];for(const t of pv.tm)for(const g of (pv.l5[t.id]||[]).slice(-2))ids.push(g.id);
+  const rc=await Promise.all([...new Set(ids)].map(id=>loadRecap(sp,id).then(r=>[id,r])));
+  S.pv[key]={pv,rc:Object.fromEntries(rc)};
+ }catch(er){S.pv[key]=S.pv[key]||{err:1}}
+ const el=document.getElementById('pv');if(el&&el.dataset.id===key)el.innerHTML=pvBody(sp,e);
+}
+const pct=v=>v>=99.5?'more than 99%':v<0.5?'less than 1%':Math.round(v)+'%';
+const ord=n=>n+(['th','st','nd','rd'][(n%100-20)%10]||['th','st','nd','rd'][n%100]||'th');
+const nm=t=>t.loc||t.short||t.name;
+function streakOf(list){let n=0,r=null;for(let i=list.length-1;i>=0;i--){const x=list[i];if(r==null)r=x;if(x!==r)break;n++}return {r,n}}
+function tierTxt(sp,t,p,brief){
+ if(!p)return '';const who=nm(t);
+ if(sp.k==='mbb'){
+  if(p.projectedtournamentseed){let s=`ESPN projects ${who} as a No. ${p.projectedtournamentseed} seed${p.tournamentregion?' in the '+p.tournamentregion+' region':''}`;const xs=[p.chancesweet16!=null&&pct(p.chancesweet16)+' to reach the Sweet 16',p.chancefinal4!=null&&pct(p.chancefinal4)+' to make the Final Four'].filter(Boolean);return s+(xs.length?', with a '+xs.join(' and a ')+'.':'.')}
+  const r=p.sorrank;if(!r)return '';
+  const tier=r<=16?'That is the résumé of a top-four seed right now.':r<=36?'That would put them comfortably in the NCAA Tournament field right now.':r<=50?'That puts them around the bubble right now.':'Right now they are outside the at-large picture, so winning their conference tournament is the surest path.';
+  return `${who} ranks No. ${r} in ESPN's Strength of Record${brief?'':', the résumé measure the selection committee leans on'}${p.bpirank?`, and No. ${p.bpirank} in ESPN's BPI power rating`:''}. ${tier}`;
+ }
+ if(sp.k==='fb'){const xs=[];if(p.fpirank)xs.push(`${who} is No. ${p.fpirank} in ESPN's FPI`);if(p.probmakeplayoffs>0.5)xs.push(`a ${pct(p.probmakeplayoffs)} chance to make the College Football Playoff`);return xs.length?xs.join(', with ')+'.':''}
+ return '';
+}
+function projTxt(sp,t,p){
+ if(!p)return '';const who=nm(t);
+ if(sp.k==='mbb'&&p.projtotalwins!=null){let s=`ESPN projects ${who} to finish about ${Math.round(p.projtotalwins)}-${Math.round(p.projtotallosses)}`;if(p.projconfwins!=null&&(p.projconfwins+p.projconflosses)>0)s+=` (${Math.round(p.projconfwins)}-${Math.round(p.projconflosses)} in conference)`;s+='.';if(p.chancewinconfortie>=1)s+=` Chance to win or share the conference title: ${pct(p.chancewinconfortie)}.`;if(p.top50bpiwins!=null)s+=` Record against top-50 teams so far: ${p.top50bpiwins}-${p.top50bpilosses}.`;return s}
+ if(sp.k==='fb'&&p.projectedw!=null)return `ESPN projects ${who} to finish about ${Math.round(p.projectedw)}-${Math.round(p.projectedl)}.`;
+ return '';
+}
+function pvBody(sp,e){
+ const c=S.pv[e.id];
+ if(!c)return '<div class="skel" style="min-height:220px"></div>';
+ if(c.err||!c.pv)return '<p class="mute" style="margin:0">The preview couldn\'t load right now. It will try again on the next refresh.</p>';
+ const {pv,rc}=c;const pi=S.pi[sp.k]?.t||{};
+ const az=pv.tm.find(t=>t.id===sp.id)||pv.tm[0];const op=pv.tm.find(t=>t!==az)||{name:'Opponent'};
+ const teams=[az,op];
+ const stand=t=>{const r=[];const x=t.recs||{};if(x.total)r.push(x.total+' overall');const ha=x.home?['home',x.home]:x.road?['road',x.road]:x.away?['road',x.away]:null;if(ha)r.push(ha[1]+' '+ha[0]);const s=pv.st[t.id];const cr=x.vsconf||s?.conf;if(cr&&cr!=='0-0')r.push(cr+' in '+(s?.g?cname(s.g):'conference')+(s?` (${ord(s.pos)} of ${s.n})`:''));else if(s?.g)r.push('no '+cname(s.g)+' games yet');return r};
+ const card=t=>{const p=pi[t.id]||{};const b=[...stand(t)];if(t.rank)b.unshift('AP No. '+t.rank);if(p.bpirank)b.push(`BPI No. ${p.bpirank} of ${S.pi[sp.k].n}`);if(p.fpirank)b.push(`FPI No. ${p.fpirank}`);
+  const res=(pv.l5[t.id]||[]).map(g=>g.res);const sk=streakOf(res);
+  return `<div class="pvt">${logo(t.logo,t.name)}<div><div class="n">${esc(nm(t))}</div><div class="mute small">${esc(b.join(' · '))}</div>${res.length?`<div class="form" aria-label="Last ${res.length} games">${res.map(r=>`<i class="${r==='W'?'w':'l'}">${esc(r)}</i>`).join('')}<span class="small mute">${sk.n===res.length&&sk.n>=2?esc((sk.r==='W'?'Won':'Lost')+' all of the last '+sk.n):sk.n>=2?esc((sk.r==='W'?'Won ':'Lost ')+sk.n+' straight'):'last '+res.length+' games'}</span></div>`:''}</div></div>`};
+ const recent=t=>{const g=(pv.l5[t.id]||[]).slice(-2).reverse();if(!g.length)return '';
+  return `<div class="pvr"><h4>${logo(t.logo,'')}${esc(nm(t))}</h4>${g.map(x=>{const r=rc[x.id];const top=r?.top?.find(y=>y.id===t.id)?.c?.[0];
+   return `<div class="pvg"><div class="hd"><span class="res ${x.res==='W'?'w':'l'}">${esc(x.res)} ${esc(x.sc)}</span><span>${esc(x.av)} ${esc(x.op)}</span><span class="mute small">${esc(fDay(parseD(x.date)))}</span></div>${r?.d?`<p>${esc(r.d)}</p>`:''}${top?`<div class="small"><b>${esc(topLab(top.n))}:</b> ${esc(top.p)}, ${esc(top.v)}</div>`:''}${r?.u?`<a class="small" href="${safeUrl(r.u)}" target="_blank" rel="noopener">Full recap</a>`:''}</div>`}).join('')}</div>`};
+ const stars=t=>{const l=pv.ld[t.id]||[];if(!l.length)return '';const by=new Map();for(const x of l){const k=x.p;if(!by.has(k))by.set(k,{...x,st:[]});by.get(k).st.push(x.v+' '+shortCat(x.cat,x.lab))}
+  const hot=new Map();for(const g of (pv.l5[t.id]||[]).slice(-2).reverse()){const tp=rc[g.id]?.top?.find(y=>y.id===t.id)?.c?.[0];if(tp&&/^points$/i.test(String(tp.n).replace(/\s/g,''))){if(!hot.has(tp.p))hot.set(tp.p,[]);hot.get(tp.p).push(tp.v)}}
+  const he=[...hot.entries()];const hotTxt=he.length===1&&he[0][1].length>1?`${he[0][0]} led the team in scoring in both of the last two games (${he[0][1].join(' and ')} points).`:he.length?'Top scorers the last two games: '+he.map(([p,v])=>`${p} (${v.join(', ')})`).join(', ')+'.':'';
+  return `<div class="ld"><h4>${logo(t.logo,'')}${esc(nm(t))}</h4>${[...by.values()].map(x=>`<div class="pvs">${x.img?`<img src="${safeUrl(x.img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`:'<span></span>'}<div><b>${esc(x.p)}</b>${x.pos?` <span class="mute small">${esc(x.pos)}</span>`:''}<div class="small mute">${esc(x.st.join(' · '))}</div></div></div>`).join('')}${hotTxt?`<div class="pvhot"><b>Hot lately:</b> ${esc(hotTxt)}</div>`:''}</div>`};
+ const pa=pi[az.id],po=pi[op.id];
+ const azRes=(S.sched[sp.k]?.ev||[]).filter(x=>x.state==='post'&&x.az.score!=null&&parseD(x.date)<parseD(e.date)).map(x=>resultTxt(x).w?'W':'L');const ak=streakOf(azRes);
+ const lastAz=[...(S.sched[sp.k]?.ev||[])].reverse().find(x=>x.state==='post'&&parseD(x.date)<parseD(e.date));
+ const ok=streakOf((pv.l5[op.id]||[]).map(g=>g.res));
+ const means=[];
+ if(ak.r==='L'&&lastAz)means.push(`${nm(az)} is coming off a loss to ${lastAz.op.loc||lastAz.op.name}, so this is a chance to bounce back.`);
+ else if(ak.r==='W'&&ak.n>=2)means.push(`${nm(az)} goes for ${ak.n+1} wins in a row.`);
+ if(ok.r==='W'&&ok.n>=3)means.push(`${nm(op)} is hot, with ${ok.n===(pv.l5[op.id]||[]).length?'at least '+ok.n:ok.n} straight wins.`);
+ if(pv.conf){const s=pv.st[az.id];means.push(`This is a conference game, so it counts in the ${s?.g?cname(s.g):'conference'} race.`)}
+ else if(sp.k==='mbb'||sp.k==='wbb'){
+  if(op.rank)means.push(`A win over a ranked team would be a big boost to ${nm(az)}'s NCAA Tournament résumé.`);
+  else if(po?.bpirank&&po.bpirank>120)means.push(`${nm(az)} is expected to win. ESPN ranks ${nm(op)} No. ${po.bpirank} of ${S.pi[sp.k].n}, so a loss would hurt the résumé more than a win helps it.`);
+  else if(po?.bpirank&&po.bpirank<=50)means.push(`ESPN ranks ${nm(op)} No. ${po.bpirank}, so a win counts as a quality win for the résumé.`);
+ }
+ if(e.note)means.push(e.note+'.');
+ const azP=pv.proj[az.id];
+ const odds=[];if(azP!=null)odds.push(`ESPN's matchup predictor gives ${nm(az)} a ${pct(azP)} chance to win.`);if(pv.line?.d)odds.push(`Betting line: ${pv.line.d}${pv.line.ou?`, over/under ${pv.line.ou}`:''}.`);
+ const outlook=[az,op].map(t=>{const p=pi[t.id];const a=tierTxt(sp,t,p,t!==az),b=projTxt(sp,t,p);return a||b?`<p>${esc([a,b].filter(Boolean).join(' ')).replace(esc(nm(t)),'<b>'+esc(nm(t))+'</b>')}</p>`:''}).join('');
+ const nxt=(S.sched[sp.k]?.ev||[]).filter(x=>x.state==='pre'&&parseD(x.date)>parseD(e.date)).slice(0,2);
+ return `
+  <div><h3>Where they stand</h3><div class="pvts">${teams.map(card).join('')}</div></div>
+  ${azP!=null||odds.length?`<div><h3>The outlook</h3>${azP!=null?`<div class="pvbar" role="img" aria-label="${esc(nm(az))} win chance ${Math.round(azP)}%"><i style="width:${Math.max(2,Math.min(98,azP))}%"></i><u></u></div><div class="pvlbl"><span>${esc(nm(az))} ${esc(pct(azP))}</span><span>${esc(nm(op))} ${esc(azP>=99.5||azP<0.5?pct(100-azP):(100-Math.round(azP))+'%')}</span></div>`:''}<p>${esc(odds.join(' '))}</p></div>`:''}
+  ${means.length?`<div><h3>What this game means</h3><ul class="pvl">${means.map(m=>`<li>${esc(m)}</li>`).join('')}</ul></div>`:''}
+  <div><h3>Last two games</h3><div class="pvrs">${teams.map(recent).join('')}</div></div>
+  ${teams.some(t=>(pv.ld[t.id]||[]).length)?`<div><h3>Players to watch</h3><p class="small mute" style="margin:-4px 0 10px">Season leaders</p><div class="leaders">${teams.map(stars).join('')}</div></div>`:''}
+  ${outlook?`<div><h3>${sp.k==='mbb'||sp.k==='wbb'?'Tournament outlook':'Season outlook'}</h3>${outlook}<p class="small mute">A rough guide from ESPN's computer ratings. It changes after every game.</p></div>`:''}
+  ${pv.art?`<div><h3>The AP preview</h3><a class="pvart" href="${safeUrl(pv.art.u)}" target="_blank" rel="noopener"><b>${esc(pv.art.h)}</b>${pv.art.d?`<span class="small mute">${esc(pv.art.d)}</span>`:''}<span class="small">Read it on ESPN</span></a></div>`:''}
+  ${nxt.length?`<div><h3>What's next for ${esc(nm(az))}</h3>${nxt.map(x=>`<div class="small" style="padding:4px 0">${esc(fDay(parseD(x.date)))}: ${esc(x.ha)} ${esc(rk(x.op.rank))}${esc(x.op.loc||x.op.name)}${x.tbd?'':', '+esc(fTime(parseD(x.date)))}${x.tv?', '+esc(x.tv):''}</div>`).join('')}</div>`:''}
+  <p class="small mute" style="margin:0">Built automatically from ESPN data, updated ${esc(ago(pv.t))}. It refreshes itself before every game.</p>`;
+}
+const cname=g=>/^Big /.test(g)?g.replace(/ Conference$/,''):g;
+const TOPL={points:'Top scorer',rebounds:'Top rebounder',assists:'Most assists',passingyards:'Top passer',rushingyards:'Top rusher',receivingyards:'Top receiver'};
+const topLab=n=>TOPL[String(n||'').replace(/\s+/g,'').toLowerCase()]||'Leader';
+const shortCat=(c,l)=>({pointsPerGame:'pts',reboundsPerGame:'reb',assistsPerGame:'ast',passingYards:'pass yds',rushingYards:'rush yds',receivingYards:'rec yds'})[c]||String(l||c).toLowerCase();
+function pvHTML(sp,e){return `<div class="pvwrap"><div class="pvh"><h2>Catch me up</h2><span class="small mute">Game preview</span></div><div id="pv" class="pv" data-id="${esc(e.id)}">${pvBody(sp,e)}</div></div>`}
 function centerHTML(sp,e,sum){
  const d=parseD(e.date);
  if(e.state==='pre'||!sum){
@@ -678,7 +821,7 @@ function centerHTML(sp,e,sum){
    ${e.state==='pre'&&!e.ppd?cdHTML(e):`<div class="status">${esc(e.detail)}</div>`}
    <div class="meta"><span>${esc(rDay(d))}${e.tbd?'':' · '+esc(fTime(d))}</span>${e.tv?`<span class="tvb">${esc(e.tv)}</span>`:''}${e.venue?`<span>${esc(e.venue)}${e.city?', '+esc(e.city):''}</span>`:''}</div>
    <div class="acts" style="display:flex;justify-content:center;gap:10px;margin-top:14px;flex-wrap:wrap"><button class="btn ghost" data-ics="${esc(e.id)}">Add to calendar</button>${alertBtn()}<a class="btn ghost" href="#post" data-game="${esc(e.id)}" data-sport="${esc(sp.k)}">Post about it</a></div>
-  </div><div class="gcbody"><p class="mute" style="margin:0">Live score, box score, play-by-play and win probability appear here once the game starts. This page refreshes on its own.</p></div></div>`;
+  </div><div class="gcbody">${e.state==='pre'&&!e.ppd?pvHTML(sp,e):''}<p class="mute small" style="margin:0">Live score, box score, play-by-play and win probability appear here once the game starts. This page refreshes on its own.</p></div></div>`;
  }
  const live=sum.state==='in';
  const away=sum.teams.find(t=>t.ha==='away')||sum.teams[0],home=sum.teams.find(t=>t.ha==='home')||sum.teams[1];
