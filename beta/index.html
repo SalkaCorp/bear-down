@@ -204,6 +204,8 @@ section.blk+section.blk{padding-top:4px}
 .form{display:flex;gap:4px;align-items:center;margin-top:8px;flex-wrap:wrap}
 .form i{font-style:normal;font-size:11px;font-weight:800;width:20px;height:20px;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;color:#fff;background:#8a94a6}
 .form i.w{background:#1f8a4c}
+.form i.l{background:var(--red)}
+.pvhot{margin-top:6px;font-size:13px}
 .form span{margin-left:4px}
 .pvbar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--chip)}
 .pvbar i{display:block;background:var(--red)}
@@ -765,15 +767,17 @@ function pvBody(sp,e){
  const {pv,rc}=c;const pi=S.pi[sp.k]?.t||{};
  const az=pv.tm.find(t=>t.id===sp.id)||pv.tm[0];const op=pv.tm.find(t=>t!==az)||{name:'Opponent'};
  const teams=[az,op];
- const stand=t=>{const r=[];const x=t.recs||{};if(x.total)r.push(x.total+' overall');const ha=x.home?['home',x.home]:x.road?['road',x.road]:x.away?['road',x.away]:null;if(ha)r.push(ha[1]+' '+ha[0]);const s=pv.st[t.id];const cr=x.vsconf||s?.conf;if(cr&&cr!=='0-0')r.push(cr+' in '+(s?.g?s.g.replace(/ Conference$/,''):'conference')+(s?` (${ord(s.pos)} of ${s.n})`:''));else if(s?.g)r.push('no '+s.g.replace(/ Conference$/,'')+' games yet');return r};
+ const stand=t=>{const r=[];const x=t.recs||{};if(x.total)r.push(x.total+' overall');const ha=x.home?['home',x.home]:x.road?['road',x.road]:x.away?['road',x.away]:null;if(ha)r.push(ha[1]+' '+ha[0]);const s=pv.st[t.id];const cr=x.vsconf||s?.conf;if(cr&&cr!=='0-0')r.push(cr+' in '+(s?.g?cname(s.g):'conference')+(s?` (${ord(s.pos)} of ${s.n})`:''));else if(s?.g)r.push('no '+cname(s.g)+' games yet');return r};
  const card=t=>{const p=pi[t.id]||{};const b=[...stand(t)];if(t.rank)b.unshift('AP No. '+t.rank);if(p.bpirank)b.push(`BPI No. ${p.bpirank} of ${S.pi[sp.k].n}`);if(p.fpirank)b.push(`FPI No. ${p.fpirank}`);
   const res=(pv.l5[t.id]||[]).map(g=>g.res);const sk=streakOf(res);
   return `<div class="pvt">${logo(t.logo,t.name)}<div><div class="n">${esc(nm(t))}</div><div class="mute small">${esc(b.join(' · '))}</div>${res.length?`<div class="form" aria-label="Last ${res.length} games">${res.map(r=>`<i class="${r==='W'?'w':'l'}">${esc(r)}</i>`).join('')}<span class="small mute">${sk.n===res.length&&sk.n>=2?esc((sk.r==='W'?'Won':'Lost')+' all of the last '+sk.n):sk.n>=2?esc((sk.r==='W'?'Won ':'Lost ')+sk.n+' straight'):'last '+res.length+' games'}</span></div>`:''}</div></div>`};
  const recent=t=>{const g=(pv.l5[t.id]||[]).slice(-2).reverse();if(!g.length)return '';
   return `<div class="pvr"><h4>${logo(t.logo,'')}${esc(nm(t))}</h4>${g.map(x=>{const r=rc[x.id];const top=r?.top?.find(y=>y.id===t.id)?.c?.[0];
-   return `<div class="pvg"><div class="hd"><span class="res ${x.res==='W'?'w':'l'}">${esc(x.res)} ${esc(x.sc)}</span><span>${esc(x.av)} ${esc(x.op)}</span><span class="mute small">${esc(fDay(parseD(x.date)))}</span></div>${r?.d?`<p>${esc(r.d)}</p>`:''}${top?`<div class="small"><b>Top ${esc(String(top.n).toLowerCase())}:</b> ${esc(top.p)}, ${esc(top.v)}</div>`:''}${r?.u?`<a class="small" href="${safeUrl(r.u)}" target="_blank" rel="noopener">Full recap</a>`:''}</div>`}).join('')}</div>`};
+   return `<div class="pvg"><div class="hd"><span class="res ${x.res==='W'?'w':'l'}">${esc(x.res)} ${esc(x.sc)}</span><span>${esc(x.av)} ${esc(x.op)}</span><span class="mute small">${esc(fDay(parseD(x.date)))}</span></div>${r?.d?`<p>${esc(r.d)}</p>`:''}${top?`<div class="small"><b>${esc(topLab(top.n))}:</b> ${esc(top.p)}, ${esc(top.v)}</div>`:''}${r?.u?`<a class="small" href="${safeUrl(r.u)}" target="_blank" rel="noopener">Full recap</a>`:''}</div>`}).join('')}</div>`};
  const stars=t=>{const l=pv.ld[t.id]||[];if(!l.length)return '';const by=new Map();for(const x of l){const k=x.p;if(!by.has(k))by.set(k,{...x,st:[]});by.get(k).st.push(x.v+' '+shortCat(x.cat,x.lab))}
-  return `<div class="ld"><h4>${logo(t.logo,'')}${esc(nm(t))}</h4>${[...by.values()].map(x=>`<div class="pvs">${x.img?`<img src="${safeUrl(x.img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`:'<span></span>'}<div><b>${esc(x.p)}</b>${x.pos?` <span class="mute small">${esc(x.pos)}</span>`:''}<div class="small mute">${esc(x.st.join(' · '))}</div></div></div>`).join('')}</div>`};
+  const hot=new Map();for(const g of (pv.l5[t.id]||[]).slice(-2).reverse()){const tp=rc[g.id]?.top?.find(y=>y.id===t.id)?.c?.[0];if(tp&&/^points$/i.test(String(tp.n).replace(/\s/g,''))){if(!hot.has(tp.p))hot.set(tp.p,[]);hot.get(tp.p).push(tp.v)}}
+  const he=[...hot.entries()];const hotTxt=he.length===1&&he[0][1].length>1?`${he[0][0]} led the team in scoring in both of the last two games (${he[0][1].join(' and ')} points).`:he.length?'Top scorers the last two games: '+he.map(([p,v])=>`${p} (${v.join(', ')})`).join(', ')+'.':'';
+  return `<div class="ld"><h4>${logo(t.logo,'')}${esc(nm(t))}</h4>${[...by.values()].map(x=>`<div class="pvs">${x.img?`<img src="${safeUrl(x.img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`:'<span></span>'}<div><b>${esc(x.p)}</b>${x.pos?` <span class="mute small">${esc(x.pos)}</span>`:''}<div class="small mute">${esc(x.st.join(' · '))}</div></div></div>`).join('')}${hotTxt?`<div class="pvhot"><b>Hot lately:</b> ${esc(hotTxt)}</div>`:''}</div>`};
  const pa=pi[az.id],po=pi[op.id];
  const azRes=(S.sched[sp.k]?.ev||[]).filter(x=>x.state==='post'&&x.az.score!=null&&parseD(x.date)<parseD(e.date)).map(x=>resultTxt(x).w?'W':'L');const ak=streakOf(azRes);
  const lastAz=[...(S.sched[sp.k]?.ev||[])].reverse().find(x=>x.state==='post'&&parseD(x.date)<parseD(e.date));
@@ -782,7 +786,7 @@ function pvBody(sp,e){
  if(ak.r==='L'&&lastAz)means.push(`${nm(az)} is coming off a loss to ${lastAz.op.loc||lastAz.op.name}, so this is a chance to bounce back.`);
  else if(ak.r==='W'&&ak.n>=2)means.push(`${nm(az)} goes for ${ak.n+1} wins in a row.`);
  if(ok.r==='W'&&ok.n>=3)means.push(`${nm(op)} is hot, with ${ok.n===(pv.l5[op.id]||[]).length?'at least '+ok.n:ok.n} straight wins.`);
- if(pv.conf){const s=pv.st[az.id];means.push(`This is a conference game, so it counts in the ${s?.g?s.g.replace(/ Conference$/,''):'conference'} race.`)}
+ if(pv.conf){const s=pv.st[az.id];means.push(`This is a conference game, so it counts in the ${s?.g?cname(s.g):'conference'} race.`)}
  else if(sp.k==='mbb'||sp.k==='wbb'){
   if(op.rank)means.push(`A win over a ranked team would be a big boost to ${nm(az)}'s NCAA Tournament résumé.`);
   else if(po?.bpirank&&po.bpirank>120)means.push(`${nm(az)} is expected to win. ESPN ranks ${nm(op)} No. ${po.bpirank} of ${S.pi[sp.k].n}, so a loss would hurt the résumé more than a win helps it.`);
@@ -804,6 +808,9 @@ function pvBody(sp,e){
   ${nxt.length?`<div><h3>What's next for ${esc(nm(az))}</h3>${nxt.map(x=>`<div class="small" style="padding:4px 0">${esc(fDay(parseD(x.date)))}: ${esc(x.ha)} ${esc(rk(x.op.rank))}${esc(x.op.loc||x.op.name)}${x.tbd?'':', '+esc(fTime(parseD(x.date)))}${x.tv?', '+esc(x.tv):''}</div>`).join('')}</div>`:''}
   <p class="small mute" style="margin:0">Built automatically from ESPN data, updated ${esc(ago(pv.t))}. It refreshes itself before every game.</p>`;
 }
+const cname=g=>/^Big /.test(g)?g.replace(/ Conference$/,''):g;
+const TOPL={points:'Top scorer',rebounds:'Top rebounder',assists:'Most assists',passingyards:'Top passer',rushingyards:'Top rusher',receivingyards:'Top receiver'};
+const topLab=n=>TOPL[String(n||'').replace(/\s+/g,'').toLowerCase()]||'Leader';
 const shortCat=(c,l)=>({pointsPerGame:'pts',reboundsPerGame:'reb',assistsPerGame:'ast',passingYards:'pass yds',rushingYards:'rush yds',receivingYards:'rec yds'})[c]||String(l||c).toLowerCase();
 function pvHTML(sp,e){return `<div class="pvwrap"><div class="pvh"><h2>Catch me up</h2><span class="small mute">Game preview</span></div><div id="pv" class="pv" data-id="${esc(e.id)}">${pvBody(sp,e)}</div></div>`}
 function centerHTML(sp,e,sum){
