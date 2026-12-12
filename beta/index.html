@@ -741,13 +741,13 @@ const pct=v=>v>=99.5?'more than 99%':v<0.5?'less than 1%':Math.round(v)+'%';
 const ord=n=>n+(['th','st','nd','rd'][(n%100-20)%10]||['th','st','nd','rd'][n%100]||'th');
 const nm=t=>t.loc||t.short||t.name;
 function streakOf(list){let n=0,r=null;for(let i=list.length-1;i>=0;i--){const x=list[i];if(r==null)r=x;if(x!==r)break;n++}return {r,n}}
-function tierTxt(sp,t,p){
+function tierTxt(sp,t,p,brief){
  if(!p)return '';const who=nm(t);
  if(sp.k==='mbb'){
   if(p.projectedtournamentseed){let s=`ESPN projects ${who} as a No. ${p.projectedtournamentseed} seed${p.tournamentregion?' in the '+p.tournamentregion+' region':''}`;const xs=[p.chancesweet16!=null&&pct(p.chancesweet16)+' to reach the Sweet 16',p.chancefinal4!=null&&pct(p.chancefinal4)+' to make the Final Four'].filter(Boolean);return s+(xs.length?', with a '+xs.join(' and a ')+'.':'.')}
   const r=p.sorrank;if(!r)return '';
   const tier=r<=16?'That is the résumé of a top-four seed right now.':r<=36?'That would put them comfortably in the NCAA Tournament field right now.':r<=50?'That puts them around the bubble right now.':'Right now they are outside the at-large picture, so winning their conference tournament is the surest path.';
-  return `${who} ranks No. ${r} in ESPN's Strength of Record, the résumé measure the selection committee leans on${p.bpirank?`, and No. ${p.bpirank} in ESPN's BPI power rating`:''}. ${tier}`;
+  return `${who} ranks No. ${r} in ESPN's Strength of Record${brief?'':', the résumé measure the selection committee leans on'}${p.bpirank?`, and No. ${p.bpirank} in ESPN's BPI power rating`:''}. ${tier}`;
  }
  if(sp.k==='fb'){const xs=[];if(p.fpirank)xs.push(`${who} is No. ${p.fpirank} in ESPN's FPI`);if(p.probmakeplayoffs>0.5)xs.push(`a ${pct(p.probmakeplayoffs)} chance to make the College Football Playoff`);return xs.length?xs.join(', with ')+'.':''}
  return '';
@@ -768,7 +768,7 @@ function pvBody(sp,e){
  const stand=t=>{const r=[];const x=t.recs||{};if(x.total)r.push(x.total+' overall');const ha=x.home?['home',x.home]:x.road?['road',x.road]:x.away?['road',x.away]:null;if(ha)r.push(ha[1]+' '+ha[0]);const s=pv.st[t.id];const cr=x.vsconf||s?.conf;if(cr&&cr!=='0-0')r.push(cr+' in '+(s?.g?s.g.replace(/ Conference$/,''):'conference')+(s?` (${ord(s.pos)} of ${s.n})`:''));else if(s?.g)r.push('no '+s.g.replace(/ Conference$/,'')+' games yet');return r};
  const card=t=>{const p=pi[t.id]||{};const b=[...stand(t)];if(t.rank)b.unshift('AP No. '+t.rank);if(p.bpirank)b.push(`BPI No. ${p.bpirank} of ${S.pi[sp.k].n}`);if(p.fpirank)b.push(`FPI No. ${p.fpirank}`);
   const res=(pv.l5[t.id]||[]).map(g=>g.res);const sk=streakOf(res);
-  return `<div class="pvt">${logo(t.logo,t.name)}<div><div class="n">${esc(nm(t))}</div><div class="mute small">${esc(b.join(' · '))}</div>${res.length?`<div class="form" aria-label="Last ${res.length} games">${res.map(r=>`<i class="${r==='W'?'w':'l'}">${esc(r)}</i>`).join('')}<span class="small mute">${sk.n>=2?esc((sk.r==='W'?'Won ':'Lost ')+sk.n+' straight'):'last '+res.length}</span></div>`:''}</div></div>`};
+  return `<div class="pvt">${logo(t.logo,t.name)}<div><div class="n">${esc(nm(t))}</div><div class="mute small">${esc(b.join(' · '))}</div>${res.length?`<div class="form" aria-label="Last ${res.length} games">${res.map(r=>`<i class="${r==='W'?'w':'l'}">${esc(r)}</i>`).join('')}<span class="small mute">${sk.n===res.length&&sk.n>=2?esc((sk.r==='W'?'Won':'Lost')+' all of the last '+sk.n):sk.n>=2?esc((sk.r==='W'?'Won ':'Lost ')+sk.n+' straight'):'last '+res.length+' games'}</span></div>`:''}</div></div>`};
  const recent=t=>{const g=(pv.l5[t.id]||[]).slice(-2).reverse();if(!g.length)return '';
   return `<div class="pvr"><h4>${logo(t.logo,'')}${esc(nm(t))}</h4>${g.map(x=>{const r=rc[x.id];const top=r?.top?.find(y=>y.id===t.id)?.c?.[0];
    return `<div class="pvg"><div class="hd"><span class="res ${x.res==='W'?'w':'l'}">${esc(x.res)} ${esc(x.sc)}</span><span>${esc(x.av)} ${esc(x.op)}</span><span class="mute small">${esc(fDay(parseD(x.date)))}</span></div>${r?.d?`<p>${esc(r.d)}</p>`:''}${top?`<div class="small"><b>Top ${esc(String(top.n).toLowerCase())}:</b> ${esc(top.p)}, ${esc(top.v)}</div>`:''}${r?.u?`<a class="small" href="${safeUrl(r.u)}" target="_blank" rel="noopener">Full recap</a>`:''}</div>`}).join('')}</div>`};
@@ -781,7 +781,7 @@ function pvBody(sp,e){
  const means=[];
  if(ak.r==='L'&&lastAz)means.push(`${nm(az)} is coming off a loss to ${lastAz.op.loc||lastAz.op.name}, so this is a chance to bounce back.`);
  else if(ak.r==='W'&&ak.n>=2)means.push(`${nm(az)} goes for ${ak.n+1} wins in a row.`);
- if(ok.r==='W'&&ok.n>=3)means.push(`${nm(op)} is hot, with ${ok.n} straight wins.`);
+ if(ok.r==='W'&&ok.n>=3)means.push(`${nm(op)} is hot, with ${ok.n===(pv.l5[op.id]||[]).length?'at least '+ok.n:ok.n} straight wins.`);
  if(pv.conf){const s=pv.st[az.id];means.push(`This is a conference game, so it counts in the ${s?.g?s.g.replace(/ Conference$/,''):'conference'} race.`)}
  else if(sp.k==='mbb'||sp.k==='wbb'){
   if(op.rank)means.push(`A win over a ranked team would be a big boost to ${nm(az)}'s NCAA Tournament résumé.`);
@@ -791,7 +791,7 @@ function pvBody(sp,e){
  if(e.note)means.push(e.note+'.');
  const azP=pv.proj[az.id];
  const odds=[];if(azP!=null)odds.push(`ESPN's matchup predictor gives ${nm(az)} a ${pct(azP)} chance to win.`);if(pv.line?.d)odds.push(`Betting line: ${pv.line.d}${pv.line.ou?`, over/under ${pv.line.ou}`:''}.`);
- const outlook=[az,op].map(t=>{const p=pi[t.id];const a=tierTxt(sp,t,p),b=projTxt(sp,t,p);return a||b?`<p><b>${esc(nm(t))}:</b> ${esc([a,b].filter(Boolean).join(' '))}</p>`:''}).join('');
+ const outlook=[az,op].map(t=>{const p=pi[t.id];const a=tierTxt(sp,t,p,t!==az),b=projTxt(sp,t,p);return a||b?`<p>${esc([a,b].filter(Boolean).join(' ')).replace(esc(nm(t)),'<b>'+esc(nm(t))+'</b>')}</p>`:''}).join('');
  const nxt=(S.sched[sp.k]?.ev||[]).filter(x=>x.state==='pre'&&parseD(x.date)>parseD(e.date)).slice(0,2);
  return `
   <div><h3>Where they stand</h3><div class="pvts">${teams.map(card).join('')}</div></div>
